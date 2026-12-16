@@ -1,0 +1,6 @@
+# Copy to backend.hcl (git ignored) and fill in.
+# Remote state settings for the units under deployment/personal.
+locals {
+  bucket = "<state-bucket-name>"
+  region = "eu-west-2"
+}

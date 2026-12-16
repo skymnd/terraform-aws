@@ -42,3 +42,6 @@ override.tf.json
 .terraformrc
 terraform.rc
 
+
+# Remote state settings for Terragrunt (see deployment/personal/backend.hcl.example)
+backend.hcl

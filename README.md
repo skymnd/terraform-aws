@@ -1,3 +1,114 @@
 # terraform-aws
 
 For AWS terraform config
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `infrastructure/<name>/` | Root modules, one per Terragrunt unit. |
+| `deployment/personal/` | Terragrunt units for the `personal` account. `root.hcl` holds the shared remote state config. |
+| `modules/` | Reusable modules. Roles and policies live under `modules/iam/<service>/`. |
+
+Units (each `deployment/personal/<unit>` points at `infrastructure/<unit>`):
+
+| Unit | Region | Contents |
+| --- | --- | --- |
+| `org` | eu-west-2 | IAM Identity Center permission sets, group assignments, and the policies they attach (including the Ergo invoke policy). |
+| `ai` | eu-west-1 | Monthly Bedrock budget. |
+
+The units are independent and can be applied in any order.
+
+Modules:
+
+- `modules/iam/bedrock/invoke-policy`: customer-managed policy that allows invoking given Bedrock inference profiles.
+- `modules/iam/identity-center/permission-set`: permission set with policy attachments and assignments.
+
+State lives in the existing S3 bucket (eu-west-2) under `aws/<unit>/terraform.tfstate`, using the `terraform-state` profile. That profile's `TerraformState` permission set allows every key under `aws/`, so new units need no permission change.
+
+The bucket name and region are kept out of git in `deployment/personal/backend.hcl`. Create it before running Terragrunt:
+
+```sh
+cp deployment/personal/backend.hcl.example deployment/personal/backend.hcl
+# then set the bucket name
+```
+
+## Ergo on Bedrock with Authentik login
+
+Amazon Ergo-1.0 is called through the Bedrock Runtime endpoint. From eu-west-1 only the Global cross-Region inference profile `global.amazon.ergo-1.0` is available (the base model ID can't be called directly).
+
+```
+aws sso login --> Authentik (SAML) --> IAM Identity Center --> 8h role session
+                  Authentik (SCIM) --> Identity Center users and groups
+Codex --(SigV4, SSO profile 'ergo')--> Bedrock global.amazon.ergo-1.0
+```
+
+Cost: IAM Identity Center, SAML and SCIM are free. Bedrock charges per token (see the Ergo model card for current prices). The `ai` unit adds a monthly budget alert on the `Amazon Bedrock` service.
+
+Access:
+
+- `ergo-users` (Authentik group) gets only the `ErgoBedrock` permission set: invoke Ergo, 8 hour sessions.
+- `aws-admins` (Authentik group) gets `AdministratorAccess` (1 hour sessions, as before).
+- Only the groups bound to the Authentik application can sign in to AWS at all.
+
+### Setup order
+
+The only ordering constraint is that `org` must be applied after SCIM has created the groups it
+looks up. The `ai` unit (the budget) has no dependencies and can be applied at any point.
+
+1. **Switch Identity Center to Authentik.** Follow the runbook in
+   `authentik/docs/aws-identity-center.md`. It includes renaming the existing Identity Center
+   user so its username is the email address of the matching Authentik user. IAM Identity Center requires the SAML NameID to be an email and to
+   match the username exactly, so `md` cannot be used as a username.
+
+   ```sh
+   aws identitystore update-user --region eu-west-2 \
+     --identity-store-id <identity-store-id> \
+     --user-id <user-id> \
+     --operations '[{"AttributePath":"userName","AttributeValue":"<authentik-email>"}]'
+   ```
+
+   The user ID stays the same, so group memberships and assignments carry over.
+
+2. **Apply `org`** once SCIM has created the `ergo-users` and `aws-admins` groups. The existing
+   `AdministratorAccess` permission set and its `aws-admins` assignment were adopted with
+   `import` blocks, which have since been removed.
+
+   The legacy groups (`Admin`, `SysAdmin`, `NetworkAdmin`, `Billing`) and the `TerraformState`
+   permission set are not managed here. SCIM recreated the user, so the legacy groups are now
+   empty and only the SCIM groups grant access. `TerraformState` is assigned to `aws-admins`
+   by hand.
+
+3. **Apply `ai`** (any time). Put your email in `deployment/personal/ai/local.tfvars` (git
+   ignored; `local.tfvars.example` shows the format), then run `terragrunt apply` in
+   `deployment/personal/ai`.
+
+4. **Configure the client.** See below.
+
+### Client (Codex)
+
+1. Add the profile from `helper-scripts/ergo/aws-config.example` to `~/.aws/config`.
+2. Merge `helper-scripts/ergo/codex.toml` into `~/.codex/config.toml`.
+3. Log in and run Codex:
+
+   ```sh
+   aws sso login --profile ergo
+   AWS_PROFILE=ergo AWS_REGION=eu-west-1 codex
+   ```
+
+   The session lasts 8 hours. After that, run `aws sso login --profile ergo` again.
+
+If Codex cannot authenticate to Ergo with the SSO profile, use
+`helper-scripts/ergo/codex-fallback.toml` and install `ergo-bedrock-token`. It mints a short-lived
+Bedrock token from the SSO session, so no long-lived API key is stored.
+
+### Verifying
+
+```sh
+aws sts get-caller-identity --profile ergo          # role is AWSReservedSSO_ErgoBedrock_*
+aws bedrock-runtime converse --profile ergo --region eu-west-1 \
+  --model-id global.amazon.ergo-1.0 \
+  --messages '[{"role":"user","content":[{"text":"Reply with: ok"}]}]' \
+  --inference-config '{"maxTokens":8192}'            # works
+aws s3 ls --profile ergo                             # AccessDenied
+```

@@ -1,0 +1,7 @@
+# Copy to local.tfvars (git ignored) and fill in.
+
+# Receives the Bedrock budget alerts.
+budget_notification_emails = ["you@example.com"]
+
+# Optional: monthly spend (USD) that triggers the alerts. Default is 20.
+# budget_limit_usd = 20
