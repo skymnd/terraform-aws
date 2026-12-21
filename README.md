@@ -78,10 +78,10 @@ looks up. The `ai` unit (the budget) has no dependencies and can be applied at a
    `AdministratorAccess` permission set and its `aws-admins` assignment were adopted with
    `import` blocks, which have since been removed.
 
-   The legacy groups (`Admin`, `SysAdmin`, `NetworkAdmin`, `Billing`) and the `TerraformState`
-   permission set are not managed here. SCIM recreated the user, so the legacy groups are now
-   empty and only the SCIM groups grant access. `TerraformState` is assigned to `aws-admins`
-   by hand.
+   The legacy groups (`Admin`, `SysAdmin`, `NetworkAdmin`, `Billing`) are not managed here.
+   SCIM recreated the user, so the legacy groups are now empty and only the SCIM groups grant
+   access. The `TerraformState` permission set and its `aws-admins` assignment are managed in
+   `terraform-state.tf`.
 
 3. **Apply `ai`** (any time). Run `terragrunt apply` in
    `deployment/personal/ai`. Budget alerts go to the organization's root email address.

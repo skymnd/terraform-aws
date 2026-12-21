@@ -1,10 +1,3 @@
-# Multi-region management events trail with its home region in the provider region.
-locals {
-  # Built from the name rather than the trail resource so the bucket policy
-  # does not depend on the trail, which depends on the bucket policy.
-  cloudtrail_arn = "arn:aws:cloudtrail:${local.region}:${local.account_id}:trail/${var.cloudtrail_name}"
-}
-
 module "cloudtrail_bucket" {
   source = "../../modules/storage/s3-default"
 
@@ -45,7 +38,7 @@ module "cloudtrail_bucket_policy" {
       conditions = [{
         test     = "ArnLike"
         variable = "aws:PrincipalArn"
-        values   = ["arn:aws:iam::${local.account_id}:role/aws-reserved/sso.amazonaws.com/${local.region}/AWSReservedSSO_${var.admin_permission_set_name}_*"]
+        values   = ["${local.sso_role_arn_prefix}/AWSReservedSSO_${var.admin_permission_set_name}_*"]
       }]
     },
   ]

@@ -85,8 +85,9 @@ variable "state_keys" {
   description = "State object keys (or key patterns) the backend may read and write. Units under deployment/ store state under aws/, so new units need no change here."
   type        = list(string)
   default = [
-    "aws/*",                       # every unit, plus main/ (aws/terraform.tfstate)
-    "authentik/terraform.tfstate", # authentik repository
+    "aws/*",
+    "authentik/terraform.tfstate",
+    "grafana/terraform.tfstate"
   ]
 }
 
