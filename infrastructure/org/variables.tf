@@ -114,3 +114,9 @@ variable "cloudtrail_logs_retention_days" {
   type        = number
   default     = 7
 }
+
+variable "total_budget_limit_usd" {
+  description = "Monthly spend (USD) for the whole account. A forecast above this sends an alert."
+  type        = number
+  default     = 20
+}
