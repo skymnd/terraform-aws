@@ -41,6 +41,21 @@ module "cloudtrail_bucket_policy" {
         values   = ["${local.sso_role_arn_prefix}/AWSReservedSSO_${var.admin_permission_set_name}_*"]
       }]
     },
+    {
+      # Protects the logs from deletion and the policy from edits. Only the
+      # account root user is exempt (break glass), so changing this policy again
+      # means signing in as root. Lifecycle expiry is done by S3 and is not affected.
+      sid        = "DenyDeleteAndPolicyChanges"
+      effect     = "Deny"
+      actions    = ["s3:DeleteObject", "s3:DeleteObjectVersion", "s3:PutBucketPolicy", "s3:DeleteBucketPolicy"]
+      resources  = [module.cloudtrail_bucket.arn, "${module.cloudtrail_bucket.arn}/*"]
+      principals = [{ type = "*", identifiers = ["*"] }]
+      conditions = [{
+        test     = "ArnNotEquals"
+        variable = "aws:PrincipalArn"
+        values   = ["arn:aws:iam::${local.account_id}:root"]
+      }]
+    },
   ]
 }
 

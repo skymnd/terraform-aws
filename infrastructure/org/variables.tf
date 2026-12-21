@@ -100,13 +100,13 @@ variable "cloudtrail_name" {
 variable "cloudtrail_retention_days" {
   description = "Days to keep CloudTrail logs in S3. Null keeps them forever."
   type        = number
-  default     = null
+  default     = 365
 }
 
 variable "cloudtrail_log_file_validation" {
   description = "Enable CloudTrail log file integrity validation."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "cloudtrail_logs_retention_days" {
