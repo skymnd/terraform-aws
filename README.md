@@ -14,7 +14,7 @@ Units (each `deployment/personal/<unit>` points at `infrastructure/<unit>`):
 
 | Unit | Region | Contents |
 | --- | --- | --- |
-| `org` | eu-west-2 | IAM Identity Center permission sets, group assignments, and the policies they attach (including the Ergo invoke policy). |
+| `org` | eu-west-2 | IAM Identity Center permission sets, group assignments, and the policies they attach (including the Ergo invoke policy). Also a multi-region CloudTrail management events trail (home region eu-west-2) with its log bucket, a CloudWatch Logs group (7 day retention) and a root console login alarm. The alarm emails the organization's root user address (`master_account_email`); confirm the SNS subscription after the first apply. |
 | `ai` | eu-west-1 | Monthly Bedrock budget. |
 
 The units are independent and can be applied in any order.
@@ -23,6 +23,10 @@ Modules:
 
 - `modules/iam/bedrock/invoke-policy`: customer-managed policy that allows invoking given Bedrock inference profiles.
 - `modules/iam/identity-center/permission-set`: permission set with policy attachments and assignments.
+
+- `modules/storage/s3-default`: bucket with public access block, ACLs disabled, default encryption, versioning, and optional expiry.
+- `modules/iam/s3/bucket-policy`: bucket policy with a TLS-only deny by default plus any extra statements.
+- `modules/cloudtrail/trail`: management events trail that delivers to an existing bucket, plus an optional CloudWatch Logs group, IAM role and root login alarm (metric filter, SNS topic with email subscriptions). The trail's home region is the provider's region.
 
 State lives in the existing S3 bucket (eu-west-2) under `aws/<unit>/terraform.tfstate`, using the `terraform-state` profile. That profile's `TerraformState` permission set allows every key under `aws/`, so new units need no permission change.
 
@@ -79,9 +83,8 @@ looks up. The `ai` unit (the budget) has no dependencies and can be applied at a
    empty and only the SCIM groups grant access. `TerraformState` is assigned to `aws-admins`
    by hand.
 
-3. **Apply `ai`** (any time). Put your email in `deployment/personal/ai/local.tfvars` (git
-   ignored; `local.tfvars.example` shows the format), then run `terragrunt apply` in
-   `deployment/personal/ai`.
+3. **Apply `ai`** (any time). Run `terragrunt apply` in
+   `deployment/personal/ai`. Budget alerts go to the organization's root email address.
 
 4. **Configure the client.** See below.
 

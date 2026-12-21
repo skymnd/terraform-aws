@@ -89,3 +89,27 @@ variable "state_keys" {
     "authentik/terraform.tfstate", # authentik repository
   ]
 }
+
+variable "cloudtrail_name" {
+  description = "Name of the CloudTrail trail. The legacy us-east-1 trail is called management-events."
+  type        = string
+  default     = "management-events-eu-west-2"
+}
+
+variable "cloudtrail_retention_days" {
+  description = "Days to keep CloudTrail logs in S3. Null keeps them forever."
+  type        = number
+  default     = null
+}
+
+variable "cloudtrail_log_file_validation" {
+  description = "Enable CloudTrail log file integrity validation."
+  type        = bool
+  default     = false
+}
+
+variable "cloudtrail_logs_retention_days" {
+  description = "Retention of the trail's CloudWatch Logs group, in days."
+  type        = number
+  default     = 7
+}

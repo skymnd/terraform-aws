@@ -9,13 +9,3 @@ variable "budget_limit_usd" {
   type        = number
   default     = 20
 }
-
-variable "budget_notification_emails" {
-  description = "Email addresses notified by the budget. Set in deployment/personal/ai/local.tfvars (git ignored)."
-  type        = list(string)
-
-  validation {
-    condition     = length(var.budget_notification_emails) > 0
-    error_message = "At least one email address is required for the budget notifications."
-  }
-}

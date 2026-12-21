@@ -1,3 +1,8 @@
+# This account is the organization's management account, so this is the root user's email.
+data "aws_organizations_organization" "this" {
+  return_organization_only = true
+}
+
 # Spend guard. Bedrock is billed per token, so there is no fixed cost to cap,
 # but a runaway agent loop can add up quickly.
 resource "aws_budgets_budget" "bedrock" {
@@ -17,7 +22,7 @@ resource "aws_budgets_budget" "bedrock" {
     threshold                  = 80
     threshold_type             = "PERCENTAGE"
     notification_type          = "ACTUAL"
-    subscriber_email_addresses = var.budget_notification_emails
+    subscriber_email_addresses = [data.aws_organizations_organization.this.master_account_email]
   }
 
   notification {
@@ -25,6 +30,6 @@ resource "aws_budgets_budget" "bedrock" {
     threshold                  = 100
     threshold_type             = "PERCENTAGE"
     notification_type          = "FORECASTED"
-    subscriber_email_addresses = var.budget_notification_emails
+    subscriber_email_addresses = [data.aws_organizations_organization.this.master_account_email]
   }
 }
