@@ -1,8 +1,6 @@
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
-data "aws_organizations_organization" "this" {
-  return_organization_only = true
-}
+data "aws_organizations_organization" "this" {}
 data "aws_ssoadmin_instances" "this" {}
 
 # These groups only exist after Authentik has provisioned them over SCIM.
