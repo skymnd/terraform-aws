@@ -25,7 +25,7 @@ data "aws_iam_policy_document" "truenas" {
 
   statement {
     sid       = "ReadWriteObjects"
-    actions   = ["s3:PutObject", "s3:GetObject", "s3:PutObjectTagging"]
+    actions   = ["s3:PutObject", "s3:GetObject", "s3:PutObjectTagging", "s3:AbortMultipartUpload"]
     resources = ["${local.bucket_arn}/*"]
   }
 

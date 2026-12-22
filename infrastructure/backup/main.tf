@@ -40,7 +40,7 @@ module "bucket" {
         newer_noncurrent_versions = 1
       }
 
-      abort_incomplete_multipart_days = 180
+      abort_incomplete_multipart_days = 7
     },
   ]
 }
@@ -53,9 +53,21 @@ module "bucket_policy" {
   statements = [
     {
       sid        = "TruenasBackup"
-      actions    = ["s3:PutObject", "s3:GetObject", "s3:ListBucket", "s3:GetBucketLocation", "s3:PutObjectTagging"]
+      actions    = ["s3:PutObject", "s3:GetObject", "s3:ListBucket", "s3:GetBucketLocation", "s3:PutObjectTagging", "s3:AbortMultipartUpload"]
       resources  = [local.bucket_arn, "${local.bucket_arn}/*"]
       principals = [{ type = "AWS", identifiers = [aws_iam_user.truenas.arn] }]
+    },
+    {
+      sid        = "DenyPermanentDelete"
+      effect     = "Deny"
+      actions    = ["s3:DeleteObjectVersion"]
+      resources  = ["${local.bucket_arn}/*"]
+      principals = [{ type = "*", identifiers = ["*"] }]
+      conditions = [{
+        test     = "ArnNotEquals"
+        variable = "aws:PrincipalArn"
+        values   = ["arn:aws:iam::${local.account_id}:root"]
+      }]
     },
     {
       sid        = "AdminFullAccess"
