@@ -45,13 +45,70 @@ resource "aws_s3_bucket_versioning" "this" {
 resource "aws_s3_bucket_lifecycle_configuration" "this" {
   bucket = aws_s3_bucket.this.id
 
-  rule {
-    id     = "abort-incomplete-multipart-uploads"
-    status = "Enabled"
-    filter {}
+  transition_default_minimum_object_size = var.transition_default_minimum_object_size
 
-    abort_incomplete_multipart_upload {
-      days_after_initiation = 7
+  dynamic "rule" {
+    for_each = var.abort_incomplete_multipart_days != null ? [var.abort_incomplete_multipart_days] : []
+    content {
+      id     = "abort-incomplete-multipart-uploads"
+      status = "Enabled"
+      filter {}
+
+      abort_incomplete_multipart_upload {
+        days_after_initiation = rule.value
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = var.lifecycle_rules
+    content {
+      id     = rule.value.id
+      status = rule.value.enabled ? "Enabled" : "Disabled"
+
+      filter {
+        prefix = rule.value.filter_prefix
+      }
+
+      dynamic "transition" {
+        for_each = rule.value.transitions
+        content {
+          days          = transition.value.days
+          storage_class = transition.value.storage_class
+        }
+      }
+
+      dynamic "noncurrent_version_transition" {
+        for_each = rule.value.noncurrent_transitions
+        content {
+          noncurrent_days           = noncurrent_version_transition.value.noncurrent_days
+          storage_class             = noncurrent_version_transition.value.storage_class
+          newer_noncurrent_versions = noncurrent_version_transition.value.newer_noncurrent_versions
+        }
+      }
+
+      dynamic "expiration" {
+        for_each = rule.value.expiration_days != null || rule.value.expired_object_delete_marker != null ? [1] : []
+        content {
+          days                         = rule.value.expiration_days
+          expired_object_delete_marker = rule.value.expired_object_delete_marker
+        }
+      }
+
+      dynamic "noncurrent_version_expiration" {
+        for_each = rule.value.noncurrent_expiration != null ? [rule.value.noncurrent_expiration] : []
+        content {
+          noncurrent_days           = noncurrent_version_expiration.value.noncurrent_days
+          newer_noncurrent_versions = noncurrent_version_expiration.value.newer_noncurrent_versions
+        }
+      }
+
+      dynamic "abort_incomplete_multipart_upload" {
+        for_each = rule.value.abort_incomplete_multipart_days != null ? [rule.value.abort_incomplete_multipart_days] : []
+        content {
+          days_after_initiation = abort_incomplete_multipart_upload.value
+        }
+      }
     }
   }
 
@@ -77,4 +134,11 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
 
   # Versioning must be configured before lifecycle rules that reference versions.
   depends_on = [aws_s3_bucket_versioning.this]
+
+  lifecycle {
+    precondition {
+      condition     = var.abort_incomplete_multipart_days != null || var.expiration_days != null || length(var.lifecycle_rules) > 0
+      error_message = "A lifecycle configuration needs at least one rule: set abort_incomplete_multipart_days, expiration_days or lifecycle_rules."
+    }
+  }
 }

@@ -1,9 +1,3 @@
-variable "region" {
-  description = "Region of the IAM Identity Center instance."
-  type        = string
-  default     = "eu-west-2"
-}
-
 variable "ergo_users_group_name" {
   description = "Display name of the group (provisioned from Authentik by SCIM) that may use Ergo."
   type        = string
