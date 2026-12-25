@@ -1,49 +1,7 @@
-variable "ergo_users_group_name" {
-  description = "Display name of the group (provisioned from Authentik by SCIM) that may use Ergo."
-  type        = string
-  default     = "ergo-users"
-}
-
 variable "admin_group_name" {
   description = "Display name of the group (provisioned from Authentik by SCIM) that gets administrator access."
   type        = string
   default     = "aws-admins"
-}
-
-variable "ergo_permission_set_name" {
-  description = "Name of the permission set that grants Ergo access."
-  type        = string
-  default     = "ErgoBedrock"
-}
-
-variable "ergo_session_duration" {
-  description = "Session length for the Ergo permission set (ISO-8601). Maximum PT12H."
-  type        = string
-  default     = "PT8H"
-}
-
-variable "bedrock_region" {
-  description = "Region Bedrock is called from. The Ergo invoke policy allows the inference profile in this Region."
-  type        = string
-  default     = "eu-west-1"
-}
-
-variable "ergo_inference_profile_id" {
-  description = "Inference profile ID for Amazon Ergo-1.0. Only the Global profile is available from EU Regions."
-  type        = string
-  default     = "global.amazon.ergo-1.0"
-}
-
-variable "ergo_foundation_model_id" {
-  description = "Foundation model ID that the Ergo inference profile routes to."
-  type        = string
-  default     = "amazon.ergo-1.0"
-}
-
-variable "ergo_policy_name" {
-  description = "Name of the customer-managed IAM policy that allows invoking Ergo."
-  type        = string
-  default     = "ErgoBedrockInvoke"
 }
 
 variable "admin_permission_set_name" {

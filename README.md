@@ -14,8 +14,8 @@ Units (each `deployment/personal/<unit>` points at `infrastructure/<unit>`):
 
 | Unit | Region | Contents |
 | --- | --- | --- |
-| `org` | eu-west-2 | IAM Identity Center permission sets, group assignments, and the policies they attach (including the Ergo invoke policy). Also a multi-region CloudTrail management events trail (home region eu-west-2) with its log bucket, a CloudWatch Logs group (7 day retention) and a root console login alarm. The alarm emails the organization's root user address (`master_account_email`); confirm the SNS subscription after the first apply. |
-| `ai` | eu-west-1 | Monthly Bedrock budget. |
+| `org` | eu-west-2 | IAM Identity Center permission sets (administrator and Terraform state) and their group assignments. Also a multi-region CloudTrail management events trail (home region eu-west-2) with its log bucket, a CloudWatch Logs group (7 day retention) and a root console login alarm. The alarm emails the organization's root user address (`master_account_email`); confirm the SNS subscription after the first apply. |
+| `ai` | eu-west-1 | Monthly Bedrock budget, plus the `litellm-bedrock` IAM user and the policy that lets it invoke Ergo. LiteLLM uses these (see below). |
 | `backup` | eu-west-2 | The TrueNAS backup bucket (imported), its bucket policy, and the IAM user, group and policy TrueNAS uses to upload. The bucket name is not in git, it is read from the SSM parameter described below. |
 
 The units are independent and can be applied in any order.
@@ -48,81 +48,15 @@ Access keys for the TrueNAS user are not managed, so no secret enters state.
 
 The existing resources were adopted with `import` blocks, which have since been removed. The import ids needed the bucket name before the parameter was in state, so those blocks read it from a data source for that first apply.
 
-## Ergo on Bedrock with Authentik login
+## Ergo on Bedrock through LiteLLM
 
 Amazon Ergo-1.0 is called through the Bedrock Runtime endpoint. From eu-west-1 only the Global cross-Region inference profile `global.amazon.ergo-1.0` is available (the base model ID can't be called directly).
 
+Users do not call AWS themselves. They sign in to LiteLLM (the `litellm` repo) with Authentik and use LiteLLM API keys, so spend is tracked per user. LiteLLM calls Bedrock with one shared credential:
+
 ```
-aws sso login --> Authentik (SAML) --> IAM Identity Center --> 8h role session
-                  Authentik (SCIM) --> Identity Center users and groups
-Codex --(SigV4, SSO profile 'ergo')--> Bedrock global.amazon.ergo-1.0
+User --(LiteLLM API key)--> LiteLLM --(Bedrock API key)--> Bedrock global.amazon.ergo-1.0
+        Authentik (OIDC) --> LiteLLM login
 ```
 
-Cost: IAM Identity Center, SAML and SCIM are free. Bedrock charges per token (see the Ergo model card for current prices). The `ai` unit adds a monthly budget alert on the `Amazon Bedrock` service.
-
-Access:
-
-- `ergo-users` (Authentik group) gets only the `ErgoBedrock` permission set: invoke Ergo, 8 hour sessions.
-- `aws-admins` (Authentik group) gets `AdministratorAccess` (1 hour sessions, as before).
-- Only the groups bound to the Authentik application can sign in to AWS at all.
-
-### Setup order
-
-The only ordering constraint is that `org` must be applied after SCIM has created the groups it
-looks up. The `ai` unit (the budget) has no dependencies and can be applied at any point.
-
-1. **Switch Identity Center to Authentik.** Follow the runbook in
-   `authentik/docs/aws-identity-center.md`. It includes renaming the existing Identity Center
-   user so its username is the email address of the matching Authentik user. IAM Identity Center requires the SAML NameID to be an email and to
-   match the username exactly, so `md` cannot be used as a username.
-
-   ```sh
-   aws identitystore update-user --region eu-west-2 \
-     --identity-store-id <identity-store-id> \
-     --user-id <user-id> \
-     --operations '[{"AttributePath":"userName","AttributeValue":"<authentik-email>"}]'
-   ```
-
-   The user ID stays the same, so group memberships and assignments carry over.
-
-2. **Apply `org`** once SCIM has created the `ergo-users` and `aws-admins` groups. The existing
-   `AdministratorAccess` permission set and its `aws-admins` assignment were adopted with
-   `import` blocks, which have since been removed.
-
-   The legacy groups (`Admin`, `SysAdmin`, `NetworkAdmin`, `Billing`) are not managed here.
-   SCIM recreated the user, so the legacy groups are now empty and only the SCIM groups grant
-   access. The `TerraformState` permission set and its `aws-admins` assignment are managed in
-   `terraform-state.tf`.
-
-3. **Apply `ai`** (any time). Run `terragrunt apply` in
-   `deployment/personal/ai`. Budget alerts go to the organization's root email address.
-
-4. **Configure the client.** See below.
-
-### Client (Codex)
-
-1. Add the profile from `helper-scripts/ergo/aws-config.example` to `~/.aws/config`.
-2. Merge `helper-scripts/ergo/codex.toml` into `~/.codex/config.toml`.
-3. Log in and run Codex:
-
-   ```sh
-   aws sso login --profile ergo
-   AWS_PROFILE=ergo AWS_REGION=eu-west-1 codex
-   ```
-
-   The session lasts 8 hours. After that, run `aws sso login --profile ergo` again.
-
-If Codex cannot authenticate to Ergo with the SSO profile, use
-`helper-scripts/ergo/codex-fallback.toml` and install `ergo-bedrock-token`. It mints a short-lived
-Bedrock token from the SSO session, so no long-lived API key is stored.
-
-### Verifying
-
-```sh
-aws sts get-caller-identity --profile ergo          # role is AWSReservedSSO_ErgoBedrock_*
-aws bedrock-runtime converse --profile ergo --region eu-west-1 \
-  --model-id global.amazon.ergo-1.0 \
-  --messages '[{"role":"user","content":[{"text":"Reply with: ok"}]}]' \
-  --inference-config '{"maxTokens":8192}'            # works
-aws s3 ls --profile ergo                             # AccessDenied
-```
+The `ai` unit creates the IAM user `litellm-bedrock`. Its only permissions are invoking Ergo (policy `LiteLLMErgoInvoke`) and `bedrock:CallWithBearerToken`, which Bedrock API keys need. Cost: Bedrock charges per token (see the Ergo model card for current prices). The `ai` unit also has a monthly budget alert on the `Amazon Bedrock` service.
