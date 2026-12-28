@@ -29,6 +29,25 @@ resource "aws_iam_user_policy_attachment" "litellm_invoke" {
   policy_arn = module.ergo_invoke_policy.arn
 }
 
+# GPT-6 Luna, which Mealie uses through LiteLLM. If the first call is denied, check that
+# OpenAI's model terms have been accepted in the Bedrock console, and whether the error
+# names the account's default project (arn:aws:bedrock:<region>:<account>:project/default)
+# as a missing resource.
+module "luna_invoke_policy" {
+  source = "../../modules/iam/bedrock/invoke-policy"
+
+  name                     = var.luna_policy_name
+  description              = "Allows invoking OpenAI GPT-6 Luna through its cross-Region inference profile."
+  inference_profile_region = var.bedrock_region
+  inference_profile_ids    = [var.luna_inference_profile_id]
+  foundation_model_ids     = [var.luna_foundation_model_id]
+}
+
+resource "aws_iam_user_policy_attachment" "litellm_invoke_luna" {
+  user       = aws_iam_user.litellm.name
+  policy_arn = module.luna_invoke_policy.arn
+}
+
 # Bedrock API keys also need this action on the key's user. It grants no model
 # access by itself, the invoke policy above decides which models can be called.
 data "aws_iam_policy_document" "litellm_bearer_token" {

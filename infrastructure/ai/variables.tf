@@ -28,6 +28,24 @@ variable "ergo_policy_name" {
   default     = "LiteLLMErgoInvoke"
 }
 
+variable "luna_inference_profile_id" {
+  description = "Inference profile ID for OpenAI GPT-6 Luna, used by Mealie through LiteLLM. Only the Global profile is available from EU Regions."
+  type        = string
+  default     = "global.openai.gpt-6-luna"
+}
+
+variable "luna_foundation_model_id" {
+  description = "Foundation model ID that the GPT-6 Luna inference profile routes to."
+  type        = string
+  default     = "openai.gpt-6-luna"
+}
+
+variable "luna_policy_name" {
+  description = "Name of the customer-managed IAM policy that allows invoking GPT-6 Luna."
+  type        = string
+  default     = "LiteLLMLunaInvoke"
+}
+
 variable "budget_limit_usd" {
   description = "Monthly spend (USD) that triggers budget notifications."
   type        = number

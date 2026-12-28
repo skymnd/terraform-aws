@@ -59,4 +59,4 @@ User --(LiteLLM API key)--> LiteLLM --(Bedrock API key)--> Bedrock global.amazon
         Authentik (OIDC) --> LiteLLM login
 ```
 
-The `ai` unit creates the IAM user `litellm-bedrock`. Its only permissions are invoking Ergo (policy `LiteLLMErgoInvoke`) and `bedrock:CallWithBearerToken`, which Bedrock API keys need. Cost: Bedrock charges per token (see the Ergo model card for current prices). The `ai` unit also has a monthly budget alert on the `Amazon Bedrock` service.
+The `ai` unit creates the IAM user `litellm-bedrock`. Its only permissions are invoking Ergo (policy `LiteLLMErgoInvoke`), invoking OpenAI GPT-6 Luna (policy `LiteLLMLunaInvoke`, profile `global.openai.gpt-6-luna`, used by Mealie) and `bedrock:CallWithBearerToken`, which Bedrock API keys need. The first call to Luna may need OpenAI's model terms accepted in the Bedrock console. Cost: Bedrock charges per token (see the Ergo model card for current prices). The `ai` unit also has a monthly budget alert on the `Amazon Bedrock` service.
