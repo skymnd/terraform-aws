@@ -46,6 +46,24 @@ variable "luna_policy_name" {
   default     = "LiteLLMLunaInvoke"
 }
 
+variable "nova_lite_inference_profile_id" {
+  description = "Inference profile ID for Amazon Nova 2 Lite, used by Mealie through LiteLLM. The EU profile keeps requests in EU Regions."
+  type        = string
+  default     = "eu.amazon.nova-2-lite-v1:0"
+}
+
+variable "nova_lite_foundation_model_id" {
+  description = "Foundation model ID that the Nova 2 Lite inference profile routes to."
+  type        = string
+  default     = "amazon.nova-2-lite-v1:0"
+}
+
+variable "nova_lite_policy_name" {
+  description = "Name of the customer-managed IAM policy that allows invoking Nova 2 Lite."
+  type        = string
+  default     = "LiteLLMNovaLiteInvoke"
+}
+
 variable "budget_limit_usd" {
   description = "Monthly spend (USD) that triggers budget notifications."
   type        = number

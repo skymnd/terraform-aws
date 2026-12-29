@@ -29,10 +29,25 @@ resource "aws_iam_user_policy_attachment" "litellm_invoke" {
   policy_arn = module.ergo_invoke_policy.arn
 }
 
-# GPT-6 Luna, which Mealie uses through LiteLLM. If the first call is denied, check that
-# OpenAI's model terms have been accepted in the Bedrock console, and whether the error
-# names the account's default project (arn:aws:bedrock:<region>:<account>:project/default)
-# as a missing resource.
+# Amazon Nova 2 Lite, which Mealie uses through LiteLLM.
+module "nova_lite_invoke_policy" {
+  source = "../../modules/iam/bedrock/invoke-policy"
+
+  name                     = var.nova_lite_policy_name
+  description              = "Allows invoking Amazon Nova 2 Lite through its EU cross-Region inference profile."
+  inference_profile_region = var.bedrock_region
+  inference_profile_ids    = [var.nova_lite_inference_profile_id]
+  foundation_model_ids     = [var.nova_lite_foundation_model_id]
+}
+
+resource "aws_iam_user_policy_attachment" "litellm_invoke_nova_lite" {
+  user       = aws_iam_user.litellm.name
+  policy_arn = module.nova_lite_invoke_policy.arn
+}
+
+# GPT-6 Luna. The IAM side is in place, but Bedrock currently refuses it for this
+# account ("not available for this account"), an account-level restriction on the
+# newest third-party models that IAM can't lift. Kept for when AWS grants access.
 module "luna_invoke_policy" {
   source = "../../modules/iam/bedrock/invoke-policy"
 

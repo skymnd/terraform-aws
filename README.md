@@ -15,7 +15,7 @@ Units (each `deployment/personal/<unit>` points at `infrastructure/<unit>`):
 | Unit | Region | Contents |
 | --- | --- | --- |
 | `org` | eu-west-2 | IAM Identity Center permission sets (administrator and Terraform state) and their group assignments. Also a multi-region CloudTrail management events trail (home region eu-west-2) with its log bucket, a CloudWatch Logs group (7 day retention) and a root console login alarm. The alarm emails the organization's root user address (`master_account_email`); confirm the SNS subscription after the first apply. |
-| `ai` | eu-west-1 | Monthly Bedrock budget, plus the `litellm-bedrock` IAM user and the policy that lets it invoke Ergo. LiteLLM uses these (see below). |
+| `ai` | eu-west-1 | Monthly Bedrock budget, plus the `litellm-bedrock` IAM user and the policy that lets it invoke models. LiteLLM uses these (see below). |
 | `backup` | eu-west-2 | The TrueNAS backup bucket (imported), its bucket policy, and the IAM user, group and policy TrueNAS uses to upload. The bucket name is not in git, it is read from the SSM parameter described below. |
 
 The units are independent and can be applied in any order.
@@ -48,7 +48,7 @@ Access keys for the TrueNAS user are not managed, so no secret enters state.
 
 The existing resources were adopted with `import` blocks, which have since been removed. The import ids needed the bucket name before the parameter was in state, so those blocks read it from a data source for that first apply.
 
-## Ergo on Bedrock through LiteLLM
+## Bedrock through LiteLLM
 
 Amazon Ergo-1.0 is called through the Bedrock Runtime endpoint. From eu-west-1 only the Global cross-Region inference profile `global.amazon.ergo-1.0` is available (the base model ID can't be called directly).
 
@@ -59,4 +59,4 @@ User --(LiteLLM API key)--> LiteLLM --(Bedrock API key)--> Bedrock global.amazon
         Authentik (OIDC) --> LiteLLM login
 ```
 
-The `ai` unit creates the IAM user `litellm-bedrock`. Its only permissions are invoking Ergo (policy `LiteLLMErgoInvoke`), invoking OpenAI GPT-6 Luna (policy `LiteLLMLunaInvoke`, profile `global.openai.gpt-6-luna`, used by Mealie) and `bedrock:CallWithBearerToken`, which Bedrock API keys need. The first call to Luna may need OpenAI's model terms accepted in the Bedrock console. Cost: Bedrock charges per token (see the Ergo model card for current prices). The `ai` unit also has a monthly budget alert on the `Amazon Bedrock` service.
+The `ai` unit creates the IAM user `litellm-bedrock`. Its only permissions are invoking Ergo (policy `LiteLLMErgoInvoke`), invoking Amazon Nova 2 Lite (policy `LiteLLMNovaLiteInvoke`, EU profile `eu.amazon.nova-2-lite-v1:0`, used by Mealie), invoking OpenAI GPT-6 Luna (policy `LiteLLMLunaInvoke`, profile `global.openai.gpt-6-luna`) and `bedrock:CallWithBearerToken`, which Bedrock API keys need.
